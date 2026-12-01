@@ -21,75 +21,98 @@ contract Source is AccessControl {
 
     }
 
-	function deposit(address _token, address _recipient, uint256 _amount ) public {
-		//YOUR CODE HERE
-    // Check that the token is registered
-    require(
-        approved[_token],
-        "Token not registered"
-    );
+	function deposit(
+        address _token,
+        address _recipient,
+        uint256 _amount
+    ) public {
 
-    // Transfer tokens from user to bridge contract
-    bool success = ERC20(_token).transferFrom(
-        msg.sender,
-        address(this),
-        _amount
-    );
+        require(
+            approved[_token],
+            "Token not registered"
+        );
 
-    require(success, "Token transfer failed");
+        require(
+            _recipient != address(0),
+            "Invalid recipient"
+        );
 
-    // Emit deposit event
-    emit Deposit(
-        _token,
-        _recipient,
-        _amount
-    );
-	}
+        require(
+            _amount > 0,
+            "Invalid amount"
+        );
 
-	function withdraw(address _token, address _recipient, uint256 _amount ) onlyRole(WARDEN_ROLE) public {
-		//YOUR CODE HERE
-    // Transfer tokens to recipient
-    bool success = ERC20(_token).transfer(
-        _recipient,
-        _amount
-    );
+        require(
+            ERC20(_token).transferFrom(
+                msg.sender,
+                address(this),
+                _amount
+            ),
+            "Deposit transfer failed"
+        );
 
-    require(success, "Token withdrawal failed");
+        emit Deposit(
+            _token,
+            _recipient,
+            _amount
+        );
+    }
 
-    // Emit withdrawal event
-    emit Withdrawal(
-        _token,
-        _recipient,
-        _amount
-    );
-	}
+    // Release original tokens after an Unwrap event
+    function withdraw(
+        address _token,
+        address _recipient,
+        uint256 _amount
+    ) public onlyRole(WARDEN_ROLE) {
 
-	function registerToken(address _token) onlyRole(ADMIN_ROLE) public {
-		//YOUR CODE HERE
-    // Ensure token has not already been registered
-    require(
-        !approved[_token],
-        "Token already registered"
-    );
+        require(
+            _recipient != address(0),
+            "Invalid recipient"
+        );
 
-    // Reject zero address
-    require(
-        _token != address(0),
-        "Invalid token address"
-    );
+        require(
+            _amount > 0,
+            "Invalid amount"
+        );
 
-    // Mark the token as approved
-    approved[_token] = true;
+        require(
+            ERC20(_token).transfer(
+                _recipient,
+                _amount
+            ),
+            "Withdrawal transfer failed"
+        );
 
-    // Add token to registered token list
-    tokens.push(_token);
+        emit Withdrawal(
+            _token,
+            _recipient,
+            _amount
+        );
+    }
 
-    // Emit registration event
-    emit Registration(_token);
+    // Allow the administrator to register source tokens
+    function registerToken(
+        address _token
+    ) public onlyRole(ADMIN_ROLE) {
+
+        require(
+            _token != address(0),
+            "Invalid token address"
+        );
+
+        require(
+            !approved[_token],
+            "Token already registered"
+        );
+
+        approved[_token] = true;
+
+        tokens.push(_token);
+
+        emit Registration(_token);
+    }
+
+
 }
-	}
-
-
-
 
 
