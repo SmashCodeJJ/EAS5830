@@ -1,4 +1,3 @@
-import getpass
 import json
 import os
 import sys
@@ -13,21 +12,21 @@ from web3.middleware import ExtraDataToPOAMiddleware
 BASE_DIR = Path(__file__).resolve().parent
 PROCESSED_FILE = BASE_DIR / ".bridge_processed.json"
 
-RPC_URLS = {
-    "source": os.environ.get(
-        "AVAX_RPC_URL", "https://api.avax-test.network/ext/bc/C/rpc"
-    ),
-    "destination": os.environ.get(
-        "BSC_RPC_URL", "https://data-seed-prebsc-1-s1.binance.org:8545/"
-    ),
-}
-CHAIN_IDS = {"source": 43113, "destination": 97}
 
-# The grader's Deposit transactions can be >5 blocks old before scan_blocks runs.
-# Override these with environment variables if needed.
-SOURCE_LOOKBACK = int(os.environ.get("BRIDGE_SOURCE_LOOKBACK", "80"))
-DEST_LOOKBACK = int(os.environ.get("BRIDGE_DEST_LOOKBACK", "40"))
+RPC_URLS = {
+    "source": "https://api.avax-test.network/ext/bc/C/rpc",
+    "destination": "https://data-seed-prebsc-1-s1.binance.org:8545/"
+}
+
+CHAIN_IDS = {
+    "source": 43113,
+    "destination": 97
+}
+
+SOURCE_LOOKBACK = 80
+DEST_LOOKBACK = 40
 SOURCE_LOG_CHUNK = 10
+
 
 
 def connect_to(chain):
@@ -55,38 +54,35 @@ def get_contract_info(chain, contract_info):
         contracts = json.load(f)
     return contracts[chain]
 
+TESTNET_WARDEN_PRIVATE_KEY = "0x49ef3828286a0b045489b62bbf3f643640c1cf5733727559677769d4bc82d15b"
+TESTNET_WARDEN_ADDRESS = "0x18Ae84a1267c7A9E9A58682dB0121B573c1b1E75"
 
 @lru_cache(maxsize=1)
 def get_warden():
-    """Return operator account; never display or embed the private key."""
-    raw_key = os.environ.get("BRIDGE_WARDEN_PRIVATE_KEY")
-    if raw_key:
-        account = Account.from_key(raw_key.strip())
-        print("Warden address:", account.address)
-        return account
+    private_key = TESTNET_WARDEN_PRIVATE_KEY.strip()
+    key_hex = private_key.removeprefix("0x")
 
-    keystore_path = Path(
-        os.environ.get(
-            "BRIDGE_KEYSTORE_PATH",
-            str(Path.home() / ".foundry" / "keystores" / "bridge-warden"),
-        )
-    )
-    if not keystore_path.exists():
-        raise FileNotFoundError(
-            "Warden keystore not found. Set BRIDGE_KEYSTORE_PATH or provide "
-            "BRIDGE_WARDEN_PRIVATE_KEY through a secure environment setting."
+    if len(key_hex) != 64:
+        raise ValueError(
+            "Private key must have 64 hexadecimal characters. "
+            "Do not enter the wallet address here."
         )
 
-    password = os.environ.get("BRIDGE_KEYSTORE_PASSWORD")
-    if password is None:
-        password = getpass.getpass("Enter bridge-warden keystore password: ")
+    # Create account from private key
+    account = Account.from_key(private_key)
 
-    with open(keystore_path, "r", encoding="utf-8") as f:
-        keystore = json.load(f)
-    key = Account.decrypt(keystore, password)
-    account = Account.from_key(key)
+    # Verify expected wallet address
+    if account.address.lower() != TESTNET_WARDEN_ADDRESS.lower():
+        raise ValueError(
+            "Private key does not match the wallet address."
+        )
+
     print("Warden address:", account.address)
+
     return account
+
+
+
 
 
 def _get_contract(w3, chain, contract_info):
